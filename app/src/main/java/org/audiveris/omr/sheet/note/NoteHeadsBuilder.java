@@ -72,6 +72,7 @@ import org.audiveris.omr.sig.inter.Inters;
 import org.audiveris.omr.sig.inter.LedgerInter;
 import org.audiveris.omr.sig.relation.Exclusion;
 import org.audiveris.omr.ui.symbol.MusicFamily;
+import org.audiveris.omr.ui.symbol.MusicFont;
 import org.audiveris.omr.util.Dumping;
 import org.audiveris.omr.util.HorizontalSide;
 import static org.audiveris.omr.util.HorizontalSide.LEFT;
@@ -185,6 +186,12 @@ public class NoteHeadsBuilder
 
     /** The <b>properly scaled</b> templates to use, based on <b>current</b> staff. */
     private Catalog catalog;
+
+    /**
+     * Templates of the other main music font (Leland for Bravura, Bravura for Leland),
+     * sized to the same black heads, for whole notes, or null.
+     */
+    private Catalog otherCatalog;
 
     /** The competing interpretations for the system. */
     private List<Inter> systemCompetitors;
@@ -351,6 +358,19 @@ public class NoteHeadsBuilder
             final int pointSize = staff.getHeadPointSize();
             catalog = TemplateFactory.getInstance().getCatalog(family, pointSize);
 
+            // Whole notes differ much between music fonts: Leland's (MuseScore) is narrower
+            // against its black heads than Bravura's, and went unseen in scans of MuseScore
+            // pages. So whole notes are also tried in the other font's shape.
+            otherCatalog = null;
+
+            if (constants.tryOtherWholeNotes.isSet()) {
+                final MusicFamily other = (family == MusicFamily.Leland) ? MusicFamily.Bravura
+                        : MusicFamily.Leland;
+                otherCatalog = TemplateFactory.getInstance().getCatalog(
+                        other,
+                        equivalentPointSize(family, other, pointSize));
+            }
+
             final List<HeadInter> ch = new ArrayList<>(); // Created Heads, for this staff
 
             // First, process all seed-based heads for the staff
@@ -502,6 +522,30 @@ public class NoteHeadsBuilder
         final Rectangle box = template.getSlimBoundsAt(loc.x, loc.y, anchor);
 
         return new HeadInter(box, shape, impacts, staff, pitch);
+    }
+
+    //---------------------//
+    // equivalentPointSize //
+    //---------------------//
+    /**
+     * Point size of font family 'to' whose black heads are as wide as those of family
+     * 'from' at the provided point size.
+     *
+     * @param from      the family of known point size
+     * @param to        the other family
+     * @param pointSize point size for 'from'
+     * @return point size for 'to'
+     */
+    private static int equivalentPointSize (MusicFamily from,
+                                            MusicFamily to,
+                                            int pointSize)
+    {
+        final double wFrom = MusicFont.getBaseFontBySize(from, 100).layoutShapeByCode(
+                Shape.NOTEHEAD_BLACK).getBounds().getWidth();
+        final double wTo = MusicFont.getBaseFontBySize(to, 100).layoutShapeByCode(
+                Shape.NOTEHEAD_BLACK).getBounds().getWidth();
+
+        return (wTo > 0) ? (int) Math.rint(pointSize * wFrom / wTo) : pointSize;
     }
 
     //---------------//
@@ -1221,6 +1265,10 @@ public class NoteHeadsBuilder
     private static class Constants
             extends ConstantSet
     {
+        private final Constant.Boolean tryOtherWholeNotes = new Constant.Boolean(
+                true,
+                "Should whole notes also be tried in the other main music font's shape?");
+
         private final Constant.Boolean dumpTemplateNotes = new Constant.Boolean(
                 false,
                 "Should we dump the template notes for standard and drum staves?");
@@ -1763,6 +1811,15 @@ public class NoteHeadsBuilder
 
             // Then try (all variants for) the shape and keep the best dist
             double dist = template.evaluate(x, y, anchor, distances);
+
+            // A whole note may be in the other music font's shape
+            if ((shape == Shape.WHOLE_NOTE) && (otherCatalog != null)) {
+                final Template other = otherCatalog.getTemplate(shape);
+
+                if (other != null) {
+                    dist = Math.min(dist, other.evaluate(x, y, anchor, distances));
+                }
+            }
 
             // Trick to boost cross heads
             if (shape == Shape.NOTEHEAD_CROSS) {

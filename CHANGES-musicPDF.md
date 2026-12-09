@@ -39,3 +39,9 @@ This file lists every change this copy makes to Audiveris 5.11.0
   absurdly many beams, multiplied to 0 in a tuplet's total; the "Denominator is zero" that
   followed stopped the whole book, and with it every page of the score.
 - Release workflow: the Apple Silicon installer is built on `macos-15`.
+- Whole notes in either main music font (`NoteHeadsBuilder`, new `otherCatalog`,
+  `equivalentPointSize`, constant `tryOtherWholeNotes`): a whole note is matched with the
+  sheet font's template and with the other main font's (Leland for Bravura, Bravura for
+  Leland), sized to the same black heads, keeping the better match. Leland's whole note
+  (MuseScore's) is narrower against its black heads than Bravura's: read with Bravura's
+  shapes, not one whole note of a MuseScore page was seen.
