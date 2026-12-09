@@ -895,10 +895,52 @@ public class SigReducer
 
                 inter.remove();
                 modifs++;
+            } else if (onVoidHeadsOnly(inter)) {
+                // (musicPDF) Half notes take no beam: this is most often a half rest of
+                // another voice touching the stem's end.
+                if (inter.isVip()) {
+                    logger.info("VIP hook on void heads only {}", inter);
+                }
+
+                inter.remove();
+                modifs++;
             }
         }
 
         return modifs;
+    }
+
+    //-----------------//
+    // onVoidHeadsOnly //
+    //-----------------//
+    /**
+     * (musicPDF) Report whether all the stems of a beam hook bear only void heads
+     * (half notes), none of them mirrored.
+     *
+     * @param hook the beam hook
+     * @return true if so
+     */
+    private boolean onVoidHeadsOnly (Inter hook)
+    {
+        int heads = 0;
+
+        for (Relation bs : sig.getRelations(hook, BeamStemRelation.class)) {
+            final Inter stem = sig.getOppositeInter(hook, bs);
+
+            for (Relation hs : sig.getRelations(stem, HeadStemRelation.class)) {
+                final Inter head = sig.getOppositeInter(stem, hs);
+                final Shape shape = head.getShape();
+
+                if (((shape != Shape.NOTEHEAD_VOID) && (shape != Shape.NOTEHEAD_VOID_SMALL))
+                        || (head.getMirror() != null)) {
+                    return false;
+                }
+
+                heads++;
+            }
+        }
+
+        return heads > 0;
     }
 
     //---------------------//

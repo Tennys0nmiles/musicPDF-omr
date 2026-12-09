@@ -27,3 +27,7 @@ This file lists every change this copy makes to Audiveris 5.11.0
   the rhythm of both hands in every such bar.
 - Build workflow: keeps the built `audiveris.jar` as an artifact for 14 days, to try a
   change in musicPDF before making a release.
+- Beam hooks on half notes (`SigReducer.checkHooksHaveStem`, new `onVoidHeadsOnly`): a
+  beam hook whose stems bear only void heads (none mirrored) is removed. Half notes take
+  no beam; such a "hook" is most often a half rest of another voice touching the stem's
+  end, and it made the chord a quarter note (Satie, Gymnopédie 1, bars 2-4).
