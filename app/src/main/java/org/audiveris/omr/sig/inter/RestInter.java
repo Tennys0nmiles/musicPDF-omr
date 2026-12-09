@@ -175,7 +175,8 @@ public class RestInter
         }
 
         // (musicPDF) Between the two staves of a part, take the staff of the notes beside it
-        final Staff restStaff = gapStaff(closestStaff, centroid, system, systemHeadChords);
+        final Staff restStaff = gapStaff(closestStaff, glyph.getBounds(), centroid, system,
+                systemHeadChords);
 
         final Measure measure = restStaff.getPart().getMeasureAt(centroid);
 
@@ -239,12 +240,14 @@ public class RestInter
      * would give it to the wrong hand and spoil the rhythm of both.
      *
      * @param closest          the staff closest to the rest
+     * @param box              the rest's bounds
      * @param centroid         the rest's centroid
      * @param system           the containing system
      * @param systemHeadChords the system's head-chords
      * @return the staff to use
      */
     private static Staff gapStaff (Staff closest,
+                                   Rectangle box,
                                    Point centroid,
                                    SystemInfo system,
                                    List<Inter> systemHeadChords)
@@ -264,6 +267,15 @@ public class RestInter
 
         if ((toAbove < interline) || (toBelow < interline)) {
             return closest; // Just outside a staff: it is that staff's
+        }
+
+        // A rest whose ink comes to within half a space of one staff (a sixteenth rest
+        // standing on the lower staff's top line) is that staff's
+        final double gapAbove = box.y - above.getLastLine().yAt(centroid.x);
+        final double gapBelow = below.getFirstLine().yAt(centroid.x) - (box.y + box.height);
+
+        if ((gapBelow < 0.5 * interline) != (gapAbove < 0.5 * interline)) {
+            return (gapBelow < 0.5 * interline) ? below : above;
         }
 
         Staff best = closest;

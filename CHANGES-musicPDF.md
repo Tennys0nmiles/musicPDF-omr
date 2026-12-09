@@ -25,6 +25,9 @@ This file lists every change this copy makes to Audiveris 5.11.0
   the closest staff. Piano editions often print a rest of the left hand's upper voice high
   above the lower staff, nearer the upper one, which gave it to the wrong hand and broke
   the rhythm of both hands in every such bar.
+  A rest whose ink comes within half a space of one of the two staves (a sixteenth rest
+  standing on the lower staff's top line) stays with that staff: measured from its centre
+  alone it looked clear of both, and the notes above took it.
 - Build workflow: keeps the built `audiveris.jar` as an artifact for 14 days, to try a
   change in musicPDF before making a release.
 - Beam hooks on half notes (`SigReducer.checkHooksHaveStem`, new `onVoidHeadsOnly`): a
