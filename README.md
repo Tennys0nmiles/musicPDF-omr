@@ -1,3 +1,24 @@
+# musicPDF-omr
+
+The music reader of [musicPDF](https://github.com/Tennys0nmiles/musicPDF): a **modified copy
+(fork) of [Audiveris](https://github.com/Audiveris/audiveris) 5.11.0**, the open-source optical
+music recognition program by Hervé Bitteur and the Audiveris contributors.
+
+Audiveris is free software under the GNU Affero General Public License v3 (see [LICENSE](LICENSE)),
+and so is this copy: all of its source, with our changes, is here. Upstream's README follows below.
+
+## Changes from Audiveris 5.11.0
+
+Listed in [CHANGES-musicPDF.md](CHANGES-musicPDF.md), each with its date.
+
+## Releases
+
+Installers for Linux (`.deb`), macOS (`.dmg`, Apple Silicon and Intel) and Windows (`.msi`) are
+built by [.github/workflows/release.yml](.github/workflows/release.yml) and attached to this
+repository's releases; musicPDF's setup downloads them from there.
+
+---
+
 # WARNING
 ### Beware of site [audiveris.com](https://audiveris.com/)!
 

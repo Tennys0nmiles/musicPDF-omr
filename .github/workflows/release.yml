@@ -1,0 +1,68 @@
+name: Release (installers for musicPDF)
+
+# Push a tag like mp1 (or run by hand with a tag name) to build the four installers
+# musicPDF's setup downloads and attach them to a release of that name.
+on:
+  push:
+    tags: ["mp*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. mp1)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  installer:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04      # Audiveris-<v>-ubuntu24.04-x86_64.deb
+            option: ""
+          - os: macos-latest      # Audiveris-<v>-macosx-arm64.dmg
+            option: ""
+          - os: macos-15-intel    # Audiveris-<v>-macosx-x86_64.dmg
+            option: ""
+          - os: windows-latest    # Audiveris-<v>-windowsConsole-x86_64.msi
+            option: Console
+    steps:
+      - uses: actions/checkout@v6
+      - name: Java version
+        id: props
+        shell: bash
+        run: echo "java=$(sed -n 's/^theMinJavaVersion *= *//p' gradle.properties)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v5
+        with:
+          java-version: ${{ steps.props.outputs.java }}
+          distribution: zulu
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Build installer
+        shell: bash
+        run: ./gradlew --info jpackage -Poption=${{ matrix.option }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: installer-${{ matrix.os }}
+          path: packaging/build/dist/*
+          compression-level: 0
+
+  release:
+    needs: installer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          ls -l dist
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$TAG: installers for musicPDF" \
+            --notes "Audiveris 5.11.0 with the changes in CHANGES-musicPDF.md, built for musicPDF. AGPL-3.0; full source in this repository at this tag."

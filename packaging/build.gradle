@@ -194,7 +194,7 @@ tasks.jpackage {
     runtimeImage        = layout.buildDirectory.dir("custom-jre")
 
     appName             = programName
-    vendor              = "audiveris.org"
+    vendor              = "musicPDF-omr (a modified copy of Audiveris, audiveris.org)"
     licenseFile         = file(rootDir.toPath().resolve('LICENSE'))
     appDescription      = "Optical Music Recognition"
     appVersion          = version
@@ -209,7 +209,10 @@ tasks.jpackage {
                            "-Dsun.java2d.uiScale.enabled=true",
                            "-Dfile.encoding=UTF-8",
                            "-Xms512m",
-                           "-Xmx8G"]
+                           // musicPDF: 2 GB is plenty for a song and leaves room on 16 GB machines;
+                           // no Dock icon on macOS (musicPDF runs it in the background)
+                           "-Xmx2G",
+                           "-Dapple.awt.UIElement=true"]
 
     // Chosen installer type, if any
     ImageType installerType = null

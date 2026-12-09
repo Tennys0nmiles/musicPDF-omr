@@ -1,0 +1,13 @@
+# Changes from Audiveris 5.11.0
+
+This file lists every change this copy makes to Audiveris 5.11.0
+(upstream tag `5.11.0`, commit 9e1e55cd2746037d059345881c53e6a6754bffbd).
+
+## 2026-12-08
+
+- Packaging: Java heap capped at 2 GB (was 8 GB); on macOS no Dock icon
+  (`-Dapple.awt.UIElement=true`), since musicPDF runs it in the background; vendor name
+  says this is a modified copy.
+- GitHub workflows: upstream's publishing workflows (winget, scoop, flatpak, handbook,
+  schema doc, draft release, purges) removed; `release.yml` builds the four installers
+  musicPDF uses and attaches them to a release of this repository.
