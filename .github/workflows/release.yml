@@ -50,7 +50,10 @@ jobs:
           compression-level: 0
 
   release:
+    # Publish what was built even if a runner never came (macOS arm64 machines are sometimes
+    # scarce); re-running the failed job later adds its installer to the same release.
     needs: installer
+    if: always()
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v6
@@ -63,6 +66,8 @@ jobs:
           TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           ls -l dist
-          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "$TAG: installers for musicPDF" \
-            --notes "Audiveris 5.11.0 with the changes in CHANGES-musicPDF.md, built for musicPDF. AGPL-3.0; full source in this repository at this tag."
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "$TAG: installers for musicPDF" \
+              --notes "Audiveris 5.11.0 with the changes in CHANGES-musicPDF.md, built for musicPDF. AGPL-3.0; full source in this repository at this tag."
+          gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
