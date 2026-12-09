@@ -53,6 +53,14 @@ jobs:
         with:
           arguments: build -x test
 
+      # (musicPDF) the program itself, to try a change in musicPDF without making a release
+      - name: Keep the built jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: audiveris-jar
+          path: app/build/jar/audiveris.jar
+          retention-days: 14
+
       - name: Unit-Test Audiveris
         uses: gradle/gradle-build-action@v2.7.0
         with:

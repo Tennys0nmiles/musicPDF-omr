@@ -19,3 +19,11 @@ This file lists every change this copy makes to Audiveris 5.11.0
   `Filament.getMeanCurvature(yMin, yMax)`). The filament may run on along the brace's
   straight middle stretch, and in tall systems (two staves far apart) that made the brace
   look straight, so its staves were read as two separate parts ("No brace partner").
+- Rests between the two staves of a part (`RestInter.createValid`, new `gapStaff`): a rest
+  lying in the gap, clear of both staves by more than a staff space, now goes with the
+  staff of the notehead nearest to it among the chords just beside it, instead of simply
+  the closest staff. Piano editions often print a rest of the left hand's upper voice high
+  above the lower staff, nearer the upper one, which gave it to the wrong hand and broke
+  the rhythm of both hands in every such bar.
+- Build workflow: keeps the built `audiveris.jar` as an artifact for 14 days, to try a
+  change in musicPDF before making a release.

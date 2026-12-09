@@ -168,11 +168,14 @@ public class RestInter
         final Point centroid = glyph.getCentroid();
 
         // Pick up the closest staff
-        final Staff restStaff = system.getClosestStaff(centroid);
+        final Staff closestStaff = system.getClosestStaff(centroid);
 
-        if ((restStaff == null) || restStaff.isTablature()) {
+        if ((closestStaff == null) || closestStaff.isTablature()) {
             return null;
         }
+
+        // (musicPDF) Between the two staves of a part, take the staff of the notes beside it
+        final Staff restStaff = gapStaff(closestStaff, centroid, system, systemHeadChords);
 
         final Measure measure = restStaff.getPart().getMeasureAt(centroid);
 
@@ -223,6 +226,76 @@ public class RestInter
         return restInter;
     }
 
+    //----------//
+    // gapStaff //
+    //----------//
+    /**
+     * (musicPDF) For a rest lying in the gap between two staves of the same part, clear of
+     * both, report the staff it belongs to: the staff of the notehead nearest to it,
+     * vertically, among the head-chords just beside it.
+     * <p>
+     * In piano music with two voices a hand, a rest of the left hand's upper voice is often
+     * printed high above the lower staff, nearer to the upper one; the closest staff alone
+     * would give it to the wrong hand and spoil the rhythm of both.
+     *
+     * @param closest          the staff closest to the rest
+     * @param centroid         the rest's centroid
+     * @param system           the containing system
+     * @param systemHeadChords the system's head-chords
+     * @return the staff to use
+     */
+    private static Staff gapStaff (Staff closest,
+                                   Point centroid,
+                                   SystemInfo system,
+                                   List<Inter> systemHeadChords)
+    {
+        final Staff above = system.getStaffAtOrAbove(centroid);
+        final Staff below = system.getStaffAtOrBelow(centroid);
+
+        if ((above == null) || (below == null) || (above == below)
+                || (above.getPart() != below.getPart()) || above.isTablature()
+                || below.isTablature()) {
+            return closest;
+        }
+
+        final int interline = system.getSheet().getScale().getInterline();
+        final double toAbove = centroid.y - above.getLastLine().yAt(centroid.x);
+        final double toBelow = below.getFirstLine().yAt(centroid.x) - centroid.y;
+
+        if ((toAbove < interline) || (toBelow < interline)) {
+            return closest; // Just outside a staff: it is that staff's
+        }
+
+        Staff best = closest;
+        double bestDy = Double.MAX_VALUE;
+
+        for (Inter inter : systemHeadChords) {
+            final Staff staff = inter.getStaff();
+
+            if ((staff != above) && (staff != below)) {
+                continue;
+            }
+
+            final double dx = inter.getCenter().x - centroid.x;
+
+            if ((dx < -constants.gapRestDxBefore.getValue() * interline)
+                    || (dx > constants.gapRestDxAfter.getValue() * interline)) {
+                continue;
+            }
+
+            for (Inter head : ((AbstractChordInter) inter).getNotes()) {
+                final double dy = Math.abs(head.getCenter().y - centroid.y);
+
+                if (dy < bestDy) {
+                    bestDy = dy;
+                    best = staff;
+                }
+            }
+        }
+
+        return best;
+    }
+
     //~ Inner Classes ------------------------------------------------------------------------------
 
     //-----------//
@@ -239,5 +312,15 @@ public class RestInter
         private final Scale.Fraction minInterChordDx = new Scale.Fraction(
                 0.5,
                 "Minimum horizontal delta between two chords");
+
+        private final Constant.Double gapRestDxBefore = new Constant.Double(
+                "interline",
+                2.0,
+                "(musicPDF) How far left a chord may be to vote for a rest between staves");
+
+        private final Constant.Double gapRestDxAfter = new Constant.Double(
+                "interline",
+                4.0,
+                "(musicPDF) How far right a chord may be to vote for a rest between staves");
     }
 }
