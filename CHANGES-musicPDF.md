@@ -34,3 +34,8 @@ This file lists every change this copy makes to Audiveris 5.11.0
   beam hook whose stems bear only void heads (none mirrored) is removed. Half notes take
   no beam; such a "hook" is most often a half rest of another voice touching the stem's
   end, and it made the chord a quarter note (Satie, Gymnopédie 1, bars 2-4).
+- Fractions without overflow (`Rational`, new `of`): sums, products and divisions are worked
+  out in long integers and reduced. Two denominators of 65536, from a chord credited with
+  absurdly many beams, multiplied to 0 in a tuplet's total; the "Denominator is zero" that
+  followed stopped the whole book, and with it every page of the score.
+- Release workflow: the Apple Silicon installer is built on `macos-15`.

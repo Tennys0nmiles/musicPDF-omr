@@ -128,6 +128,53 @@ public class Rational
 
     //~ Methods ------------------------------------------------------------------------------------
 
+    //----//
+    // of //
+    //----//
+    /**
+     * The reduced fraction num/den, worked out in long integers so that intermediate products
+     * cannot wrap around (two denominators of 65536 once multiplied to 0 and stopped the whole
+     * book, from a chord credited with absurdly many beams).
+     * A result too large for int is approximated, keeping its ratio as nearly as possible.
+     *
+     * @param num numerator
+     * @param den denominator, not zero
+     * @return the fraction
+     */
+    private static Rational of (long num,
+                                long den)
+    {
+        if (den == 0) {
+            throw new IllegalArgumentException("Denominator is zero");
+        }
+
+        if (den < 0) {
+            den = -den;
+            num = -num;
+        }
+
+        long a = Math.abs(num);
+        long b = den;
+
+        while (b != 0) {
+            final long t = a % b;
+            a = b;
+            b = t;
+        }
+
+        if (a > 1) {
+            num /= a;
+            den /= a;
+        }
+
+        while ((Math.abs(num) > Integer.MAX_VALUE) || (den > Integer.MAX_VALUE)) {
+            num /= 2;
+            den = Math.max(1, den / 2);
+        }
+
+        return new Rational((int) num, (int) den);
+    }
+
     //-----//
     // abs //
     //-----//
@@ -187,7 +234,7 @@ public class Rational
      */
     public Rational divides (int that)
     {
-        return new Rational(num, den * that);
+        return of(num, (long) den * that);
     }
 
     //---------//
@@ -359,7 +406,7 @@ public class Rational
             return this;
         }
 
-        return new Rational((this.num * that.den) + (this.den * that.num), this.den * that.den);
+        return of(((long) this.num * that.den) + ((long) this.den * that.num), (long) this.den * that.den);
     }
 
     //-------//
@@ -373,7 +420,7 @@ public class Rational
      */
     public Rational times (int that)
     {
-        return new Rational(num * that, den);
+        return of((long) num * that, den);
     }
 
     //-------//
@@ -387,7 +434,7 @@ public class Rational
      */
     public Rational times (Rational that)
     {
-        return new Rational(this.num * that.num, this.den * that.den);
+        return of((long) this.num * that.num, (long) this.den * that.den);
     }
 
     //----------//
