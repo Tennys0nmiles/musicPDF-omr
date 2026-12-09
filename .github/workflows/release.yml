@@ -23,7 +23,8 @@ jobs:
         include:
           - os: ubuntu-24.04      # Audiveris-<v>-ubuntu24.04-x86_64.deb
             option: ""
-          - os: macos-latest      # Audiveris-<v>-macosx-arm64.dmg
+          - os: macos-15          # Audiveris-<v>-macosx-arm64.dmg (macos-latest runners went
+                                  #  unassigned for 15 min and were cancelled, 2026-12-09)
             option: ""
           - os: macos-15-intel    # Audiveris-<v>-macosx-x86_64.dmg
             option: ""
