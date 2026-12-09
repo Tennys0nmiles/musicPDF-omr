@@ -226,6 +226,17 @@ public class CurvedFilament
     @Override
     public double getMeanCurvature ()
     {
+        return getMeanCurvature(Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY);
+    }
+
+    /**
+     * Mean radius of curvature, measured only at the points whose ordinate lies within
+     * [yMin, yMax] (musicPDF-omr).
+     */
+    @Override
+    public double getMeanCurvature (double yMin,
+                                    double yMax)
+    {
         Point2D prevPoint = null;
         Line2D prevBisector = null;
         Line2D bisector = null;
@@ -250,7 +261,9 @@ public class CurvedFilament
                         inter.getX() - point.getX(),
                         inter.getY() - point.getY());
 
-                curvatures.includeValue(1 / radius);
+                if (point.getY() >= yMin && point.getY() <= yMax) {
+                    curvatures.includeValue(1 / radius);
+                }
             }
 
             prevBisector = bisector;

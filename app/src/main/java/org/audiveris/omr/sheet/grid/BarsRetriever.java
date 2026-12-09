@@ -1828,7 +1828,14 @@ public class BarsRetriever
             return null;
         }
 
-        double curvature = filament.getMeanCurvature(); // curvature radius value
+        // Curvature radius value, measured beside this staff only (musicPDF-omr): the filament
+        // may run on along the brace's straight middle stretch, far from the staff, which made
+        // the braces of tall systems (two staves far apart) look straight.
+        final int staffTop = staff.getFirstLine().yAt(bracePeak.getStart());
+        final int staffBottom = staff.getLastLine().yAt(bracePeak.getStart());
+        double curvature = filament.getMeanCurvature(
+                staffTop - params.braceLookupExtension,
+                staffBottom + params.braceLookupExtension);
         logger.debug(
                 "Staff#{} curvature:{} vs {}",
                 staff.getId(),

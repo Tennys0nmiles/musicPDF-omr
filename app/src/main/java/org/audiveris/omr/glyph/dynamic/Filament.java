@@ -103,6 +103,20 @@ public abstract class Filament
     public abstract double getMeanCurvature ();
 
     /**
+     * Report the average radius of curvature, measured only where the curve lies between
+     * ordinates yMin and yMax (musicPDF-omr). By default, the whole curve is measured.
+     *
+     * @param yMin minimum ordinate
+     * @param yMax maximum ordinate
+     * @return the average of radius measurements in that range
+     */
+    public double getMeanCurvature (double yMin,
+                                    double yMax)
+    {
+        return getMeanCurvature();
+    }
+
+    /**
      * Report the precise filament position for the provided coordinate.
      *
      * @param coord       the coordinate value (x for horizontal, y for vertical filament)

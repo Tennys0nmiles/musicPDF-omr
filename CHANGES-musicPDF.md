@@ -11,3 +11,11 @@ This file lists every change this copy makes to Audiveris 5.11.0
 - GitHub workflows: upstream's publishing workflows (winget, scoop, flatpak, handbook,
   schema doc, draft release, purges) removed; `release.yml` builds the four installers
   musicPDF uses and attaches them to a release of this repository.
+
+## 2026-12-09
+
+- Braces: the curvature that tells a brace from a bracket or barline is measured only
+  beside the staff (`BarsRetriever.lookForBracePeak`, new
+  `Filament.getMeanCurvature(yMin, yMax)`). The filament may run on along the brace's
+  straight middle stretch, and in tall systems (two staves far apart) that made the brace
+  look straight, so its staves were read as two separate parts ("No brace partner").
