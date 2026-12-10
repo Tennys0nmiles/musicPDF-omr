@@ -1511,7 +1511,8 @@ public class SigReducer
     //--------------//
     /**
      * musicPDF: insert exclusion between the heads of the 2 sets (of one stem) that are close
-     * in pitch: rival readings of one chord, not two voices sharing the stem.
+     * in pitch, or of which one is weak: rival readings of one chord, not two voices sharing
+     * the stem. (A weak void head is often where a stem crosses a staff space.)
      *
      * @param set1  one set of heads
      * @param set2  the other set of heads
@@ -1525,7 +1526,7 @@ public class SigReducer
 
         for (Inter i1 : set1) {
             for (Inter i2 : set2) {
-                if (stepGap(i1, i2) <= maxGap) {
+                if ((stepGap(i1, i2) <= maxGap) || !i1.isGood() || !i2.isGood()) {
                     sig.insertExclusion(i1, i2, cause);
                 }
             }
