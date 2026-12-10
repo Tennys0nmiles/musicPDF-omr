@@ -2500,7 +2500,7 @@ public class SigReducer
 
         private final Constant.Integer maxMixedHeadGap = new Constant.Integer(
                 "pitch",
-                3,
+                1,
                 "(musicPDF) Maximum step gap between rival heads of different durations on a stem");
 
         private final Constant.Integer maxClusterGap = new Constant.Integer(

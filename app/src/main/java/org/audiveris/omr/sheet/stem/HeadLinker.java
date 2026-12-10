@@ -2061,7 +2061,7 @@ public class HeadLinker
 
         private final Constant.Integer minMixedHeadGap = new Constant.Integer(
                 "pitch",
-                3,
+                1,
                 "(musicPDF) Step gap a head of the other kind must exceed to join a stem");
     }
 }
