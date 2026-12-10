@@ -1526,7 +1526,7 @@ public class SigReducer
 
         for (Inter i1 : set1) {
             for (Inter i2 : set2) {
-                if ((stepGap(i1, i2) <= maxGap) || !i1.isGood() || !i2.isGood()) {
+                if ((stepGap(i1, i2) <= maxGap) || !sure(i1) || !sure(i2)) {
                     sig.insertExclusion(i1, i2, cause);
                 }
             }
@@ -1567,6 +1567,12 @@ public class SigReducer
         }
 
         return true;
+    }
+
+    /** musicPDF: a head sure enough to share a stem with a head of the other kind. */
+    private static boolean sure (Inter head)
+    {
+        return head.getGrade() >= constants.minMixedHeadGrade.getValue();
     }
 
     private static int stepGap (Inter a,
@@ -2503,6 +2509,10 @@ public class SigReducer
                 "pitch",
                 1,
                 "(musicPDF) Maximum step gap between rival heads of different durations on a stem");
+
+        private final Constant.Ratio minMixedHeadGrade = new Constant.Ratio(
+                0.6,
+                "(musicPDF) Minimum grade of heads of different durations sharing a stem");
 
         private final Constant.Integer maxClusterGap = new Constant.Integer(
                 "pitch",

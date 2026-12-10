@@ -1797,7 +1797,10 @@ public class HeadLinker
              */
             private boolean otherVoiceHead (HeadInter h)
             {
-                if (!constants.allowMixedStemHeads.isSet() || !h.isGood() || !head.isGood()) {
+                final double min = constants.minMixedHeadGrade.getValue();
+
+                if (!constants.allowMixedStemHeads.isSet() || (h.getGrade() < min)
+                        || (head.getGrade() < min)) {
                     return false;
                 }
 
@@ -2059,6 +2062,10 @@ public class HeadLinker
         private final Constant.Boolean allowMixedStemHeads = new Constant.Boolean(
                 true,
                 "(musicPDF) Should a stem collect heads of the other kind (black / void) far away?");
+
+        private final Constant.Ratio minMixedHeadGrade = new Constant.Ratio(
+                0.6,
+                "(musicPDF) Minimum grade of heads of different durations sharing a stem");
 
         private final Constant.Integer minMixedHeadGap = new Constant.Integer(
                 "pitch",
