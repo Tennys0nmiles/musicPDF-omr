@@ -1786,8 +1786,9 @@ public class HeadLinker
             //----------------//
             /**
              * musicPDF: whether a head of the other kind (black for a void initial head, void
-             * for a black one) met along the stem may be a second voice sharing it: a good
-             * head, far enough in pitch from the initial head. Engravers put a quarter-note
+             * for a black one) met along the stem may be a second voice sharing it: both heads
+             * good, far enough apart in pitch. (A weak void head is often a stem crossing a
+             * staff space: it must not take the black note on that stem.) Engravers put a quarter-note
              * melody note on the stem of a half-note chord (MuseScore's Gymnopedie 1); such a
              * head lies mid-stem, so it is linked only by a stem built from the stem's end.
              *
@@ -1796,7 +1797,7 @@ public class HeadLinker
              */
             private boolean otherVoiceHead (HeadInter h)
             {
-                if (!constants.allowMixedStemHeads.isSet() || !h.isGood()) {
+                if (!constants.allowMixedStemHeads.isSet() || !h.isGood() || !head.isGood()) {
                     return false;
                 }
 
