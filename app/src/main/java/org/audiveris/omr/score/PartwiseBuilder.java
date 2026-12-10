@@ -1740,7 +1740,9 @@ public class PartwiseBuilder
             }
 
             final Key key = factory.createKey();
-            key.setFifths(new BigInteger("" + keySignature.getFifths()));
+            // (musicPDF: a key cancel, its naturals alone, has no fifths: the key of none)
+            final Integer fifths = keySignature.getFifths();
+            key.setFifths(BigInteger.valueOf((fifths != null) ? fifths : 0));
 
             if (global) {
                 // Is this new?
@@ -2227,10 +2229,9 @@ public class PartwiseBuilder
             }
         } catch (Exception ex) {
             logger.warn("Error visiting {} in {}", measure, current.page, ex);
-
-            if (current.pmMeasure != null) {
-                current.pmPart.getMeasure().remove(current.pmMeasure);
-            }
+            // musicPDF: the measure is kept, with what was written of it, so the part keeps
+            // one measure per stack like the other parts (removed, every later measure of
+            // this part would stand against the wrong measure of the others).
         }
 
         // Safer...
@@ -3706,7 +3707,10 @@ public class PartwiseBuilder
                 for (HorizontalSide side : HorizontalSide.values()) {
                     AbstractChordInter chord = wedge.getChord(side);
 
-                    if ((chord != null) && (chord.getMeasure() == measure)) {
+                    // (musicPDF: a chord left out of the measure's time has no offset; its
+                    // wedge is skipped rather than failing the whole measure)
+                    if ((chord != null) && (chord.getMeasure() == measure)
+                            && (chord.getTimeOffset() != null)) {
                         // We take the first note of the chord as reference
                         AbstractNoteInter refNote = (AbstractNoteInter) chord.getNotes().get(0);
                         events.add(new TimedWedge(wedge, side, refNote, chord.getTimeOffset()));

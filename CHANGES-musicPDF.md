@@ -61,3 +61,11 @@ This file lists every change this copy makes to Audiveris 5.11.0
   quarter-note melody note on the stem of a half-note chord (MuseScore's Gymnopédie 1):
   the black head was read void to match the chord, the melody's quarter became a half,
   and the next melody note, finding the bar full, was dropped.
+
+- Export keeps every measure (`PartwiseBuilder.processMeasure`, `WedgeIterators`,
+  `processKey`): a measure whose export failed was removed from its part, so the part had
+  fewer measures than the others and every later measure stood against the wrong measure of
+  the other parts (a voice and piano song read 7 bars of 74 right). It is now kept with what
+  was written of it. And the two failures seen: a hairpin on a chord left out of the
+  measure's time (no time offset) is skipped, and a key cancel (naturals alone, no fifths)
+  is written as the key of no sharps or flats.
