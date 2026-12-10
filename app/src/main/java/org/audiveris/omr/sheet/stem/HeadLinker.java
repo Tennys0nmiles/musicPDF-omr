@@ -21,6 +21,8 @@
 // </editor-fold>
 package org.audiveris.omr.sheet.stem;
 
+import org.audiveris.omr.constant.Constant;
+import org.audiveris.omr.constant.ConstantSet;
 import org.audiveris.omr.glyph.Glyph;
 import org.audiveris.omr.glyph.GlyphGroup;
 import org.audiveris.omr.glyph.Glyphs;
@@ -127,6 +129,8 @@ public class HeadLinker
     //~ Static fields/initializers -----------------------------------------------------------------
 
     private static final Logger logger = LoggerFactory.getLogger(HeadLinker.class);
+
+    private static final Constants constants = new Constants();
 
     //~ Instance fields ----------------------------------------------------------------------------
 
@@ -1753,7 +1757,9 @@ public class HeadLinker
                     final HeadInter h = (HeadInter) hInter;
 
                     // Check other head shape is compatible with initial head shape
-                    if (!h.getShape().getNoteDuration().equals(headDuration)) {
+                    // (musicPDF: or is a second voice sharing the stem, see otherVoiceHead)
+                    if (!h.getShape().getNoteDuration().equals(headDuration)
+                            && !otherVoiceHead(h)) {
                         continue;
                     }
 
@@ -1773,6 +1779,34 @@ public class HeadLinker
                 }
 
                 return list;
+            }
+
+            //----------------//
+            // otherVoiceHead //
+            //----------------//
+            /**
+             * musicPDF: whether a head of the other kind (black for a void initial head, void
+             * for a black one) met along the stem may be a second voice sharing it: a good
+             * head, far enough in pitch from the initial head. Engravers put a quarter-note
+             * melody note on the stem of a half-note chord (MuseScore's Gymnopedie 1); such a
+             * head lies mid-stem, so it is linked only by a stem built from the stem's end.
+             *
+             * @param h the other head
+             * @return true if h may be linked to the stem being built
+             */
+            private boolean otherVoiceHead (HeadInter h)
+            {
+                if (!constants.allowMixedStemHeads.isSet() || !h.isGood()) {
+                    return false;
+                }
+
+                final Shape s1 = head.getShape();
+                final Shape s2 = h.getShape();
+                final boolean pair = ((s1 == Shape.NOTEHEAD_BLACK) && (s2 == Shape.NOTEHEAD_VOID))
+                        || ((s1 == Shape.NOTEHEAD_VOID) && (s2 == Shape.NOTEHEAD_BLACK));
+
+                return pair && (Math.abs(head.getIntegerPitch() - h.getIntegerPitch())
+                        > constants.minMixedHeadGap.getValue());
             }
 
             //---------------//
@@ -2011,5 +2045,23 @@ public class HeadLinker
                 return asb.append('}').toString();
             }
         }
+    }
+
+    //~ Inner Classes ------------------------------------------------------------------------------
+
+    //-----------//
+    // Constants //
+    //-----------//
+    private static class Constants
+            extends ConstantSet
+    {
+        private final Constant.Boolean allowMixedStemHeads = new Constant.Boolean(
+                true,
+                "(musicPDF) Should a stem collect heads of the other kind (black / void) far away?");
+
+        private final Constant.Integer minMixedHeadGap = new Constant.Integer(
+                "pitch",
+                3,
+                "(musicPDF) Step gap a head of the other kind must exceed to join a stem");
     }
 }

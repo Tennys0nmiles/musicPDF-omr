@@ -50,7 +50,10 @@ This file lists every change this copy makes to Audiveris 5.11.0
 
 - Two voices sharing a stem (`SigReducer.analyzeChords`, new `excludeClose`, `clustered`,
   constants `allowMixedStemHeads`, `maxMixedHeadGap`, `maxClusterGap`;
-  `ChordsBuilder.connectHead`): on an unbeamed stem, a black head and void heads far
+  `ChordsBuilder.connectHead`, `HeadLinker` new `otherVoiceHead`, constants
+  `allowMixedStemHeads`, `minMixedHeadGap`): a stem built from one end now also takes a
+  good head of the other kind (black for void, void for black) lying along it more than a
+  fourth from the starting head; on an unbeamed stem, a black head and void heads far
   apart (more than a fourth) no longer exclude each other, and heads of one kind support
   each other only within a cluster (no gap over a fifth); a head of another duration than
   the chord already on its stem starts a second chord on that stem. Engravers put a
