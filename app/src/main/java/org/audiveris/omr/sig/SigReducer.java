@@ -308,13 +308,23 @@ public class SigReducer
 
             // Mutual head exclusion between shapes with different DURATION
             // Mutual head support within shapes with same DURATION
+            // musicPDF: two voices may share an unbeamed stem (a quarter-note melody note on the
+            // stem of a half-note chord). On such a stem, heads of different durations exclude
+            // each other only when close, and heads support each other only within a cluster,
+            // so that a lone head far along the stem is judged on its own look.
+            final boolean mixed = constants.allowMixedStemHeads.isSet() && beams.isEmpty()
+                    && (durs.size() > 1);
             final List<Set<Inter>> allDurSets = new ArrayList<>(durs.values());
             for (int is = 0; is < allDurSets.size(); is++) {
                 final Set<Inter> oneDurSet = allDurSets.get(is);
 
                 // Exclusion with other duration sets
                 for (Set<Inter> otherDurSet : allDurSets.subList(is + 1, allDurSets.size())) {
-                    exclude(oneDurSet, otherDurSet, INCOMPATIBLE);
+                    if (mixed) {
+                        excludeClose(oneDurSet, otherDurSet, INCOMPATIBLE);
+                    } else {
+                        exclude(oneDurSet, otherDurSet, INCOMPATIBLE);
+                    }
                 }
 
                 // Support within same duration set
@@ -323,7 +333,9 @@ public class SigReducer
                     final Inter head = oneDurList.get(i);
 
                     for (Inter sameDur : oneDurList.subList(i + 1, oneDurList.size())) {
-                        sig.insertSupport(head, sameDur, HeadHeadRelation.class);
+                        if (!mixed || clustered(head, sameDur, oneDurList)) {
+                            sig.insertSupport(head, sameDur, HeadHeadRelation.class);
+                        }
                     }
                 }
             }
@@ -1494,6 +1506,74 @@ public class SigReducer
         }
     }
 
+    //--------------//
+    // excludeClose //
+    //--------------//
+    /**
+     * musicPDF: insert exclusion between the heads of the 2 sets (of one stem) that are close
+     * in pitch: rival readings of one chord, not two voices sharing the stem.
+     *
+     * @param set1  one set of heads
+     * @param set2  the other set of heads
+     * @param cause reason for exclusion
+     */
+    private void excludeClose (Set<Inter> set1,
+                               Set<Inter> set2,
+                               Exclusion.ExclusionCause cause)
+    {
+        final int maxGap = constants.maxMixedHeadGap.getValue();
+
+        for (Inter i1 : set1) {
+            for (Inter i2 : set2) {
+                if (stepGap(i1, i2) <= maxGap) {
+                    sig.insertExclusion(i1, i2, cause);
+                }
+            }
+        }
+    }
+
+    //-----------//
+    // clustered //
+    //-----------//
+    /**
+     * musicPDF: whether 2 heads of a stem are in one cluster of the given heads: no gap wider
+     * than maxClusterGap staff steps between consecutive heads from one to the other.
+     */
+    private static boolean clustered (Inter a,
+                                      Inter b,
+                                      List<Inter> heads)
+    {
+        final int pa = ((HeadInter) a).getIntegerPitch();
+        final int pb = ((HeadInter) b).getIntegerPitch();
+        final int lo = Math.min(pa, pb);
+        final int hi = Math.max(pa, pb);
+        final List<Integer> pitches = new ArrayList<>();
+
+        for (Inter h : heads) {
+            final int p = ((HeadInter) h).getIntegerPitch();
+
+            if ((p >= lo) && (p <= hi)) {
+                pitches.add(p);
+            }
+        }
+
+        Collections.sort(pitches);
+
+        for (int i = 1; i < pitches.size(); i++) {
+            if ((pitches.get(i) - pitches.get(i - 1)) > constants.maxClusterGap.getValue()) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static int stepGap (Inter a,
+                                Inter b)
+    {
+        return Math.abs(((HeadInter) a).getIntegerPitch() - ((HeadInter) b).getIntegerPitch());
+    }
+
     //---------//
     // exclude //
     //---------//
@@ -2414,6 +2494,20 @@ public class SigReducer
     private static class Constants
             extends ConstantSet
     {
+        private final Constant.Boolean allowMixedStemHeads = new Constant.Boolean(
+                true,
+                "(musicPDF) Should heads of different durations far apart share an unbeamed stem?");
+
+        private final Constant.Integer maxMixedHeadGap = new Constant.Integer(
+                "pitch",
+                3,
+                "(musicPDF) Maximum step gap between rival heads of different durations on a stem");
+
+        private final Constant.Integer maxClusterGap = new Constant.Integer(
+                "pitch",
+                4,
+                "(musicPDF) Maximum step gap between consecutive heads of one cluster on a stem");
+
         private final Scale.Fraction maxTupletSlurWidth = new Scale.Fraction(
                 3,
                 "Maximum width for slur around tuplet");

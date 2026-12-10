@@ -45,3 +45,15 @@ This file lists every change this copy makes to Audiveris 5.11.0
   Leland), sized to the same black heads, keeping the better match. Leland's whole note
   (MuseScore's) is narrower against its black heads than Bravura's: read with Bravura's
   shapes, not one whole note of a MuseScore page was seen.
+
+## 2026-12-10
+
+- Two voices sharing a stem (`SigReducer.analyzeChords`, new `excludeClose`, `clustered`,
+  constants `allowMixedStemHeads`, `maxMixedHeadGap`, `maxClusterGap`;
+  `ChordsBuilder.connectHead`): on an unbeamed stem, a black head and void heads far
+  apart (more than a fourth) no longer exclude each other, and heads of one kind support
+  each other only within a cluster (no gap over a fifth); a head of another duration than
+  the chord already on its stem starts a second chord on that stem. Engravers put a
+  quarter-note melody note on the stem of a half-note chord (MuseScore's Gymnopédie 1):
+  the black head was read void to match the chord, the melody's quarter became a half,
+  and the next melody note, finding the bar full, was dropped.

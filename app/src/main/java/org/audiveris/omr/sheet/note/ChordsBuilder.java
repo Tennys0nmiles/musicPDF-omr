@@ -63,6 +63,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.awt.Rectangle;
+import java.util.Objects;
 import java.awt.geom.Line2D;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -315,9 +316,26 @@ public class ChordsBuilder
             List<HeadChordInter> chords = getStemChords(stem, stemChords);
             final HeadChordInter chord;
 
-            if (!chords.isEmpty()) {
-                // At this point, we have exactly one chord per stem, so join the chord
-                chord = chords.get(0);
+            // musicPDF: heads of another duration on the stem (kept by SigReducer only when far
+            // apart on an unbeamed stem) make a second chord on it: two voices sharing the stem.
+            HeadChordInter join = null;
+
+            for (HeadChordInter c : chords) {
+                final HeadInter lead = c.getLeadingNote();
+
+                if ((lead == null) || Objects.equals(
+                        lead.getShape().getNoteDuration(),
+                        head.getShape().getNoteDuration())) {
+                    join = c;
+                }
+            }
+
+            if ((join == null) && !chords.isEmpty() && head.getShape().isSmallHead()) {
+                join = chords.get(0); // (cue heads: as before)
+            }
+
+            if (join != null) {
+                chord = join;
                 chord.addMember(head);
             } else {
                 // Create a brand-new stem-based chord
