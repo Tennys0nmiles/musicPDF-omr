@@ -2386,6 +2386,13 @@ public class PartwiseBuilder
         return timeCounter;
     }
 
+    /**
+     * musicPDF: least grade of a chord the rhythm could not place, to be written: below it
+     * they are mostly not notes (the curl of a small clef read as a half note, 0.6), above
+     * it they are (0.7 to 0.97).
+     */
+    private static final double MIN_UNTIMED_GRADE = 0.65;
+
     /** musicPDF: the head chords of the measure that the rhythm could not place. */
     private static List<HeadChordInter> untimedChords (Measure measure)
     {
@@ -2394,7 +2401,8 @@ public class PartwiseBuilder
         for (HeadChordInter chord : measure.getHeadChords()) {
             if (!(chord instanceof SmallChordInter) && (chord.getTimeOffset() == null)
                     && (chord.getDuration() != null) && (chord.getTopStaff() != null)
-                    && !chord.getNotes().isEmpty()) {
+                    && !chord.getNotes().isEmpty()
+                    && (chord.getBestGrade() >= MIN_UNTIMED_GRADE)) {
                 list.add(chord);
             }
         }
