@@ -2444,7 +2444,10 @@ public class PartwiseBuilder
         return map;
     }
 
-    /** musicPDF: write a chord, its notes in the voice of the given id. */
+    /**
+     * musicPDF: write a chord the rhythm could not place, its notes in the voice of the
+     * given id, each with an id "mp-untimed-N" so that the measure can be told guessed.
+     */
     private void writeChordInVoice (AbstractChordInter chord,
                                     int voiceId)
     {
@@ -2453,11 +2456,18 @@ public class PartwiseBuilder
         processChord(chord);
 
         for (Object item : items.subList(from, items.size())) {
-            if ((item instanceof Note pmNote) && (pmNote.getVoice() == null)) {
-                pmNote.setVoice("" + voiceId);
+            if (item instanceof Note pmNote) {
+                if (pmNote.getVoice() == null) {
+                    pmNote.setVoice("" + voiceId);
+                }
+
+                pmNote.setId("mp-untimed-" + (++untimedCount));
             }
         }
     }
+
+    /** musicPDF: count of the notes written for chords the rhythm could not place. */
+    private int untimedCount;
 
     /** musicPDF: whether a placed chord is right above or below abscissa x. */
     private static boolean isNear (TreeMap<Integer, Rational> known,
