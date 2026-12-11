@@ -2255,9 +2255,11 @@ public class PartwiseBuilder
     /**
      * musicPDF: write the head chords of the measure that the rhythm could not place
      * in time (no time offset: not in any voice, so never written, and their notes were
-     * lost), a voice of their own per staff, each chord at the time its abscissa gives:
-     * the time of a placed slot right above or below it, or else the time between the
-     * placed slots around it, in proportion. The rhythm is a guess, the pitches are read.
+     * lost), a voice of their own per staff, each chord at a guessed time: the time of a
+     * placed chord right above or below it; else right after the chords of its staff
+     * before it (as a voice goes on), if it still ends within the measure; else the time
+     * between the placed chords around it, in proportion to its abscissa.
+     * The rhythm is a guess, the pitches are read.
      *
      * @param measure     the measure
      * @param stack       its stack
@@ -2298,9 +2300,7 @@ public class PartwiseBuilder
         final Rational expected = stack.getExpectedDuration();
         final int width = measure.getWidth();
 
-        if ((expected != null) && (width > 0) && (known.lastKey() < width)) {
-            known.put(width, expected);
-        }
+        final int endX = ((expected != null) && (width > known.lastKey())) ? width : -1;
 
         final int near = stack.getSystem().getSheet().getScale().getInterline();
         int voiceId = 0;
@@ -2318,9 +2318,34 @@ public class PartwiseBuilder
                 timeCounter = Rational.ZERO;
             }
 
+            final int staffId = chords.get(0).getTopStaff().getId();
+
             for (HeadChordInter chord : chords) {
                 final int x = (int) Math.rint(stack.getXOffset(chord.getCenter()));
-                Rational time = guessTime(known, x, near, chord.getDuration());
+                Rational time = guessTime(known, x, near, chord.getDuration(), endX, expected);
+
+                if (!isNear(known, x, near)) {
+                    // As a voice goes on, after the staff's chords on the left
+                    Rational after = timeCounter;
+
+                    for (AbstractChordInter other : measure.getStandardChords()) {
+                        if ((other.getTimeOffset() != null) && (other.getDuration() != null)
+                                && (other.getTopStaff() != null)
+                                && (other.getTopStaff().getId() == staffId)
+                                && (other.getCenter().x < chord.getCenter().x)) {
+                            final Rational end = other.getTimeOffset().plus(other.getDuration());
+
+                            if (end.compareTo(after) > 0) {
+                                after = end;
+                            }
+                        }
+                    }
+
+                    if ((expected == null)
+                            || (after.plus(chord.getDuration()).compareTo(expected) <= 0)) {
+                        time = after;
+                    }
+                }
 
                 if (time.compareTo(timeCounter) > 0) {
                     try {
@@ -2347,6 +2372,7 @@ public class PartwiseBuilder
                     }
                 }
 
+                known.putIfAbsent(x, timeCounter); // For the chords above or below
                 timeCounter = timeCounter.plus(chord.getDuration());
             }
 
@@ -2354,6 +2380,18 @@ public class PartwiseBuilder
         }
 
         return timeCounter;
+    }
+
+    /** musicPDF: whether a placed chord is right above or below abscissa x. */
+    private static boolean isNear (TreeMap<Integer, Rational> known,
+                                   int x,
+                                   int near)
+    {
+        final Integer before = known.floorKey(x);
+        final Integer after = known.ceilingKey(x);
+
+        return ((before != null) && ((x - before) <= near))
+                || ((after != null) && ((after - x) <= near));
     }
 
     //-----------//
@@ -2366,15 +2404,19 @@ public class PartwiseBuilder
      * @param x        the chord abscissa
      * @param near     abscissa distance to take a slot's time as is
      * @param duration the chord's duration, the time is a multiple of it (or of 1/16)
+     * @param endX     abscissa of the measure end, -1 if not known
+     * @param expected the measure duration (at endX)
      * @return the time
      */
     private static Rational guessTime (TreeMap<Integer, Rational> known,
                                        int x,
                                        int near,
-                                       Rational duration)
+                                       Rational duration,
+                                       int endX,
+                                       Rational expected)
     {
         final Entry<Integer, Rational> before = known.floorEntry(x);
-        final Entry<Integer, Rational> after = known.ceilingEntry(x);
+        Entry<Integer, Rational> after = known.ceilingEntry(x);
 
         if ((before != null) && ((x - before.getKey()) <= near)) {
             return before.getValue();
@@ -2382,6 +2424,10 @@ public class PartwiseBuilder
 
         if ((after != null) && ((after.getKey() - x) <= near)) {
             return after.getValue();
+        }
+
+        if ((after == null) && (endX > x)) {
+            after = Map.entry(endX, expected);
         }
 
         if ((before == null) || (after == null)) {
