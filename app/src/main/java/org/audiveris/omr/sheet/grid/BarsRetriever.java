@@ -2385,6 +2385,38 @@ public class BarsRetriever
                     continue;
                 }
 
+                // Each staff's peak aligned with the next one's, as the peak graph has it
+                // for the barlines it found (a peak with no alignment is purged later)
+                final List<BarAlignment> aligns = new ArrayList<>();
+
+                for (int k = 0; ok && (k + 1 < peaks.length); k++) {
+                    final StaffPeak top = (peaks[k] != null) ? peaks[k] : rescued.get(rescuedIndex(peaks, k));
+                    final StaffPeak bot = (peaks[k + 1] != null) ? peaks[k + 1]
+                            : rescued.get(rescuedIndex(peaks, k + 1));
+
+                    if (peakGraph.getEdge(top, bot) == null) {
+                        final BarAlignment align = peakGraph.checkAlignment(top, bot, true, true);
+
+                        if (align == null) {
+                            ok = false;
+                        } else {
+                            aligns.add(align);
+                        }
+                    }
+                }
+
+                if (!ok) {
+                    for (StaffPeak peak : rescued) {
+                        projectorOf(peak.getStaff()).removePeak(peak);
+                    }
+
+                    continue;
+                }
+
+                for (BarAlignment align : aligns) {
+                    peakGraph.addEdge(align.topPeak, align.bottomPeak, align);
+                }
+
                 for (StaffPeak peak : rescued) {
                     column.addPeak(peak);
                 }
@@ -2392,6 +2424,21 @@ public class BarsRetriever
                 logger.info("Column completed at x:{} in {}", xMid, system);
             }
         }
+    }
+
+    /** musicPDF: index in the rescued list of the peak for staff index k of a column. */
+    private static int rescuedIndex (StaffPeak[] peaks,
+                                     int k)
+    {
+        int index = 0;
+
+        for (int i = 0; i < k; i++) {
+            if (peaks[i] == null) {
+                index++;
+            }
+        }
+
+        return index;
     }
 
     //---------------------//
