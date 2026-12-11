@@ -2109,6 +2109,10 @@ public class PartwiseBuilder
                             // Need a forward before this chord?
                             Rational timeOffset = chord.getTimeOffset();
 
+                            if (timeOffset == null) {
+                                continue; // musicPDF: written with the untimed chords
+                            }
+
                             if (timeCounter.compareTo(timeOffset) < 0) {
                                 insertForward(timeOffset.minus(timeCounter), chord);
                                 timeCounter = timeOffset;
@@ -2153,6 +2157,11 @@ public class PartwiseBuilder
                 }
 
                 current.endVoice();
+            }
+
+            // musicPDF: the chords the rhythm could not place in time
+            if (!measure.isDummy()) {
+                timeCounter = processUntimedChords(measure, stack, timeCounter);
             }
 
             // Clefs that occur after time slots, if any
@@ -2238,6 +2247,158 @@ public class PartwiseBuilder
         current.endMeasure();
         tupletNumbers.clear();
         isFirst.measure = false;
+    }
+
+    //----------------------//
+    // processUntimedChords //
+    //----------------------//
+    /**
+     * musicPDF: write the head chords of the measure that the rhythm could not place
+     * in time (no time offset: not in any voice, so never written, and their notes were
+     * lost), a voice of their own per staff, each chord at the time its abscissa gives:
+     * the time of a placed slot right above or below it, or else the time between the
+     * placed slots around it, in proportion. The rhythm is a guess, the pitches are read.
+     *
+     * @param measure     the measure
+     * @param stack       its stack
+     * @param timeCounter time reached by the measure's voices
+     * @return the time reached
+     */
+    private Rational processUntimedChords (Measure measure,
+                                           MeasureStack stack,
+                                           Rational timeCounter)
+    {
+        final Map<Integer, List<HeadChordInter>> byStaff = new TreeMap<>();
+
+        for (HeadChordInter chord : measure.getHeadChords()) {
+            if ((chord instanceof SmallChordInter) || (chord.getTimeOffset() != null)
+                    || (chord.getDuration() == null) || (chord.getTopStaff() == null)
+                    || chord.getNotes().isEmpty()) {
+                continue;
+            }
+
+            byStaff.computeIfAbsent(chord.getTopStaff().getId(), k -> new ArrayList<>()).add(
+                    chord);
+        }
+
+        if (byStaff.isEmpty()) {
+            return timeCounter;
+        }
+
+        // Abscissa -> time of the placed slots
+        final TreeMap<Integer, Rational> known = new TreeMap<>();
+        known.put(0, Rational.ZERO);
+
+        for (Slot slot : stack.getSlots()) {
+            if (slot.getTimeOffset() != null) {
+                known.put(slot.getXOffset(), slot.getTimeOffset());
+            }
+        }
+
+        final Rational expected = stack.getExpectedDuration();
+        final int width = measure.getWidth();
+
+        if ((expected != null) && (width > 0) && (known.lastKey() < width)) {
+            known.put(width, expected);
+        }
+
+        final int near = stack.getSystem().getSheet().getScale().getInterline();
+        int voiceId = 0;
+
+        for (Voice voice : measure.getVoices()) {
+            voiceId = Math.max(voiceId, voice.getId());
+        }
+
+        for (List<HeadChordInter> chords : byStaff.values()) {
+            chords.sort((a, b) -> Integer.compare(a.getCenter().x, b.getCenter().x));
+            voiceId++;
+
+            if (!timeCounter.equals(Rational.ZERO)) {
+                insertBackup(timeCounter);
+                timeCounter = Rational.ZERO;
+            }
+
+            for (HeadChordInter chord : chords) {
+                final int x = (int) Math.rint(stack.getXOffset(chord.getCenter()));
+                Rational time = guessTime(known, x, near, chord.getDuration());
+
+                if (time.compareTo(timeCounter) > 0) {
+                    try {
+                        final Forward forward = factory.createForward();
+                        forward.setDuration(
+                                new BigDecimal(
+                                        current.page.simpleDurationOf(time.minus(timeCounter))));
+                        forward.setVoice("" + voiceId);
+                        current.pmMeasure.getNoteOrBackupOrForward().add(forward);
+                        insertStaffId(forward, chord.getTopStaff());
+                        timeCounter = time;
+                    } catch (Exception ex) {
+                        // No forward: right after the chord before
+                    }
+                }
+
+                final List<?> items = current.pmMeasure.getNoteOrBackupOrForward();
+                final int from = items.size();
+                processChord(chord);
+
+                for (Object item : items.subList(from, items.size())) {
+                    if ((item instanceof Note pmNote) && (pmNote.getVoice() == null)) {
+                        pmNote.setVoice("" + voiceId);
+                    }
+                }
+
+                timeCounter = timeCounter.plus(chord.getDuration());
+            }
+
+            current.endVoice();
+        }
+
+        return timeCounter;
+    }
+
+    //-----------//
+    // guessTime //
+    //-----------//
+    /**
+     * musicPDF: the time of an unplaced chord at abscissa x, from the placed slots.
+     *
+     * @param known    abscissa -> time of the placed slots
+     * @param x        the chord abscissa
+     * @param near     abscissa distance to take a slot's time as is
+     * @param duration the chord's duration, the time is a multiple of it (or of 1/16)
+     * @return the time
+     */
+    private static Rational guessTime (TreeMap<Integer, Rational> known,
+                                       int x,
+                                       int near,
+                                       Rational duration)
+    {
+        final Entry<Integer, Rational> before = known.floorEntry(x);
+        final Entry<Integer, Rational> after = known.ceilingEntry(x);
+
+        if ((before != null) && ((x - before.getKey()) <= near)) {
+            return before.getValue();
+        }
+
+        if ((after != null) && ((after.getKey() - x) <= near)) {
+            return after.getValue();
+        }
+
+        if ((before == null) || (after == null)) {
+            return (before != null) ? before.getValue() : Rational.ZERO;
+        }
+
+        final double t0 = before.getValue().doubleValue();
+        final double t1 = after.getValue().doubleValue();
+        final double t = t0 + ((t1 - t0) * (x - before.getKey())) / (after.getKey() - before.getKey());
+
+        // On a grid of the chord's duration, or of the sixteenth if finer
+        final Rational grid = (duration.compareTo(new Rational(1, 16)) < 0) ? duration
+                : new Rational(1, 16);
+        final double g = grid.doubleValue();
+        final int steps = (int) Math.rint(Math.max(t0, t) / g);
+
+        return grid.times(steps);
     }
 
     //-------------//

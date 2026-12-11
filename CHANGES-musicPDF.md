@@ -77,3 +77,9 @@ This file lists every change this copy makes to Audiveris 5.11.0
   barline of every other staff, two measures were read as one and the second one's notes
   were dropped (Mahler, Kindertotenlieder 2). A partial column is now completed where every
   staff it misses shows a peak at its abscissa that passes every other test.
+
+- Chords the rhythm could not place (`PartwiseBuilder.processUntimedChords`): a chord with no
+  time offset is in no voice, so it was never written and its notes were lost (whole runs of
+  a bar in dense piano writing, Strauss's Cäcilie). They are now written in a voice of their
+  own per staff, each at the time of a placed slot above or below it, or else at a time in
+  proportion between the placed slots around it. The rhythm is a guess; the pitches are read.
