@@ -245,6 +245,7 @@ import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.ListIterator;
@@ -2078,6 +2079,10 @@ public class PartwiseBuilder
             // Now voice per voice
             Rational timeCounter = Rational.ZERO;
 
+            // musicPDF: chords the rhythm could not place, that go on after a voice
+            final Map<Voice, List<HeadChordInter>> goOn = measure.isDummy()
+                    ? Collections.emptyMap() : untimedContinuations(measure);
+
             for (Voice voice : measure.getVoices()) {
                 current.voice = voice;
 
@@ -2154,14 +2159,22 @@ public class PartwiseBuilder
                     //                            timeCounter = timeCounter.plus(delta);
                     //                        }
                     //                    }
+
+                    // musicPDF: the chords left out that go on after this voice
+                    for (HeadChordInter chord : goOn.getOrDefault(voice, List.of())) {
+                        writeChordInVoice(chord, voice.getId());
+                        timeCounter = timeCounter.plus(chord.getDuration());
+                    }
                 }
 
                 current.endVoice();
             }
 
-            // musicPDF: the chords the rhythm could not place in time
+            // musicPDF: the other chords the rhythm could not place in time
             if (!measure.isDummy()) {
-                timeCounter = processUntimedChords(measure, stack, timeCounter);
+                final Set<HeadChordInter> done = new HashSet<>();
+                goOn.values().forEach(done::addAll);
+                timeCounter = processUntimedChords(measure, stack, timeCounter, done);
             }
 
             // Clefs that occur after time slots, if any
@@ -2264,18 +2277,18 @@ public class PartwiseBuilder
      * @param measure     the measure
      * @param stack       its stack
      * @param timeCounter time reached by the measure's voices
+     * @param done        the chords already written (after a voice)
      * @return the time reached
      */
     private Rational processUntimedChords (Measure measure,
                                            MeasureStack stack,
-                                           Rational timeCounter)
+                                           Rational timeCounter,
+                                           Set<HeadChordInter> done)
     {
         final Map<Integer, List<HeadChordInter>> byStaff = new TreeMap<>();
 
-        for (HeadChordInter chord : measure.getHeadChords()) {
-            if ((chord instanceof SmallChordInter) || (chord.getTimeOffset() != null)
-                    || (chord.getDuration() == null) || (chord.getTopStaff() == null)
-                    || chord.getNotes().isEmpty()) {
+        for (HeadChordInter chord : untimedChords(measure)) {
+            if (done.contains(chord)) {
                 continue;
             }
 
@@ -2362,16 +2375,7 @@ public class PartwiseBuilder
                     }
                 }
 
-                final List<?> items = current.pmMeasure.getNoteOrBackupOrForward();
-                final int from = items.size();
-                processChord(chord);
-
-                for (Object item : items.subList(from, items.size())) {
-                    if ((item instanceof Note pmNote) && (pmNote.getVoice() == null)) {
-                        pmNote.setVoice("" + voiceId);
-                    }
-                }
-
+                writeChordInVoice(chord, voiceId);
                 known.putIfAbsent(x, timeCounter); // For the chords above or below
                 timeCounter = timeCounter.plus(chord.getDuration());
             }
@@ -2380,6 +2384,79 @@ public class PartwiseBuilder
         }
 
         return timeCounter;
+    }
+
+    /** musicPDF: the head chords of the measure that the rhythm could not place. */
+    private static List<HeadChordInter> untimedChords (Measure measure)
+    {
+        final List<HeadChordInter> list = new ArrayList<>();
+
+        for (HeadChordInter chord : measure.getHeadChords()) {
+            if (!(chord instanceof SmallChordInter) && (chord.getTimeOffset() == null)
+                    && (chord.getDuration() != null) && (chord.getTopStaff() != null)
+                    && !chord.getNotes().isEmpty()) {
+                list.add(chord);
+            }
+        }
+
+        list.sort((a, b) -> Integer.compare(a.getCenter().x, b.getCenter().x));
+
+        return list;
+    }
+
+    /**
+     * musicPDF: the chords the rhythm could not place that lie right of every placed chord
+     * of their staff: they go on after the voice of the last placed chord of the staff
+     * (whole beats of a measure lost by the rhythm, its end most often: a voice too long
+     * then shows what was misread, as triplets the rhythm did not see).
+     */
+    private static Map<Voice, List<HeadChordInter>> untimedContinuations (Measure measure)
+    {
+        final Map<Voice, List<HeadChordInter>> map = new LinkedHashMap<>();
+        final List<HeadChordInter> untimed = untimedChords(measure);
+
+        if (untimed.isEmpty()) {
+            return map;
+        }
+
+        // Last placed chord of each staff
+        final Map<Integer, AbstractChordInter> last = new HashMap<>();
+
+        for (AbstractChordInter chord : measure.getStandardChords()) {
+            if ((chord.getTimeOffset() != null) && (chord.getVoice() != null)
+                    && (chord.getTopStaff() != null) && !chord.isMeasureRest()) {
+                last.merge(
+                        chord.getTopStaff().getId(),
+                        chord,
+                        (a, b) -> (a.getCenter().x >= b.getCenter().x) ? a : b);
+            }
+        }
+
+        for (HeadChordInter chord : untimed) {
+            final AbstractChordInter before = last.get(chord.getTopStaff().getId());
+
+            if ((before != null) && (before.getCenter().x < chord.getCenter().x)
+                    && !before.getVoice().isMeasureRest()) {
+                map.computeIfAbsent(before.getVoice(), v -> new ArrayList<>()).add(chord);
+            }
+        }
+
+        return map;
+    }
+
+    /** musicPDF: write a chord, its notes in the voice of the given id. */
+    private void writeChordInVoice (AbstractChordInter chord,
+                                    int voiceId)
+    {
+        final List<?> items = current.pmMeasure.getNoteOrBackupOrForward();
+        final int from = items.size();
+        processChord(chord);
+
+        for (Object item : items.subList(from, items.size())) {
+            if ((item instanceof Note pmNote) && (pmNote.getVoice() == null)) {
+                pmNote.setVoice("" + voiceId);
+            }
+        }
     }
 
     /** musicPDF: whether a placed chord is right above or below abscissa x. */
