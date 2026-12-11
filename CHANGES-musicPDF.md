@@ -83,3 +83,10 @@ This file lists every change this copy makes to Audiveris 5.11.0
   a bar in dense piano writing, Strauss's Cäcilie). They are now written in a voice of their
   own per staff, each at the time of a placed slot above or below it, or else at a time in
   proportion between the placed slots around it. The rhythm is a guess; the pitches are read.
+
+- Barlines with an arpeggio touching them (`StaffProjector.createCorePeak`,
+  `BarsRetriever.isHeldByColumn`): where the arpeggio touches the barline itself, the
+  barline is taken as the columns black over the whole staff height; and a barline peak
+  whose traced line reaches past the system's top or bottom staff (the arpeggio's ends) is
+  no longer removed as a stem when it belongs to a full column of 3 staves or more, or of
+  2 staves joined across the gap: removing it removed the barline of every staff.

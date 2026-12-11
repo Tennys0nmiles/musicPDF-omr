@@ -2211,6 +2211,13 @@ public class BarsRetriever
                     double ext = extensionOf(peak, side);
 
                     if (ext > params.maxBarExtension) {
+                        if (isHeldByColumn(peak)) {
+                            // musicPDF: a barline of every staff, an arpeggio drawn against it
+                            logger.debug("Staff#{} keeping {} held by its column", staff.getId(), peak);
+
+                            continue;
+                        }
+
                         if (peak.isVip()) {
                             logger.info("VIP removed {} long {}", side, peak);
                         }
@@ -2226,6 +2233,48 @@ public class BarsRetriever
                 }
             }
         }
+    }
+
+    //----------------//
+    // isHeldByColumn //
+    //----------------//
+    /**
+     * musicPDF: whether a peak that extends past the system's top or bottom staff is still
+     * a barline, as part of a full column: one of 3 staves or more (a stem never lines up
+     * with a barline on every other staff), or of 2 staves joined by the barline across the
+     * gap between them. Its extension is then something drawn against the barline (an
+     * arpeggio), which removing the peak would cost the whole column, its measure merged
+     * with the next one.
+     *
+     * @param peak the extending peak
+     * @return true to keep it
+     */
+    private boolean isHeldByColumn (StaffPeak peak)
+    {
+        final BarColumn column = peak.getColumn();
+
+        if ((column == null) || !column.isFull()) {
+            return false;
+        }
+
+        final StaffPeak[] peaks = column.getPeaks();
+
+        if (peaks.length >= 3) {
+            return true;
+        }
+
+        for (StaffPeak other : peaks) {
+            if ((other != null) && (other != peak)) {
+                final BarAlignment edge = (peakGraph.getEdge(other, peak) != null)
+                        ? peakGraph.getEdge(other, peak) : peakGraph.getEdge(peak, other);
+
+                if (edge instanceof BarConnection) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     //-------------------//
