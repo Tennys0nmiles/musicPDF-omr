@@ -166,6 +166,9 @@ public class StaffProjector
     /** Minimum absolute derivative to detect peak sides. */
     private int derivativeThreshold;
 
+    /** musicPDF: while rescuing a barline peak, the chunk beside it is not held against it. */
+    private boolean relaxChunk;
+
     /** Initial brace peak, if any. */
     private StaffPeak bracePeak;
 
@@ -678,8 +681,8 @@ public class StaffProjector
                 gapImpact,
                 newStart.derGrade,
                 newStop.derGrade,
-                newStart.chunkGrade,
-                newStop.chunkGrade);
+                relaxChunk ? Math.max(newStart.chunkGrade, 0.5) : newStart.chunkGrade,
+                relaxChunk ? Math.max(newStop.chunkGrade, 0.5) : newStop.chunkGrade);
         double grade = impacts.getGrade();
 
         if (grade >= Grades.minInterGrade) {
@@ -1079,6 +1082,78 @@ public class StaffProjector
         Blank blank = selectBlank(RIGHT, start, params.minStandardBlankWidth);
 
         return (blank != null) && (blank.start <= stop);
+    }
+
+    //------------//
+    // rescuePeak //
+    //------------//
+    /**
+     * musicPDF: the peak of a barline at abscissa xMid, seen on the other staves of the
+     * system, where this staff's own peak was refused only for the black beside it (an
+     * arpeggio drawn against the barline, as MuseScore prints it): every other test of a
+     * peak still applies. The peak found is put among this staff's peaks.
+     *
+     * @param xMid abscissa of the barline on the other staves
+     * @param dx   abscissa margin
+     * @return the peak, or null
+     */
+    public StaffPeak rescuePeak (int xMid,
+                                 int dx)
+    {
+        final int minValue = params.barThreshold;
+        int x0 = -1;
+
+        for (int x = Math.max(0, xMid - dx); x <= sheet.xClamp(xMid + dx); x++) {
+            if (projection.getValue(x) >= minValue) {
+                x0 = x;
+                break;
+            }
+        }
+
+        if (x0 == -1) {
+            return null;
+        }
+
+        int start = x0;
+        int stop = x0;
+
+        while ((start > 0) && (projection.getValue(start - 1) >= minValue)) {
+            start--;
+        }
+
+        while ((stop < (sheet.getWidth() - 1)) && (projection.getValue(stop + 1) >= minValue)) {
+            stop++;
+        }
+
+        for (StaffPeak p : peaks) {
+            if ((p.getStart() <= stop) && (p.getStop() >= start)) {
+                return null; // A peak is there already
+            }
+        }
+
+        final StaffPeak peak;
+        relaxChunk = true;
+
+        try {
+            peak = createPeak(start, stop, false, derivativeThreshold, derivativeThreshold, 0);
+        } finally {
+            relaxChunk = false;
+        }
+
+        if (peak == null) {
+            return null;
+        }
+
+        int index = 0;
+
+        while ((index < peaks.size()) && (peaks.get(index).getStart() < peak.getStart())) {
+            index++;
+        }
+
+        peaks.add(index, peak);
+        peakGraph.addVertex(peak);
+
+        return peak;
     }
 
     //------------//

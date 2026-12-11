@@ -1967,6 +1967,9 @@ public class BarsRetriever
         watch.start("detectStartColumns");
         detectStartColumns(); // Detect start columns
 
+        watch.start("completePartialColumns");
+        completePartialColumns(); // musicPDF: barlines refused on some staves for black beside them
+
         watch.start("purgePartialColumns");
         purgePartialColumns(); // Purge partial columns after start
 
@@ -2305,6 +2308,88 @@ public class BarsRetriever
                     projector.removePeaks(toRemove);
                     deleteRelatedColumns(system, toRemove);
                 }
+            }
+        }
+    }
+
+    //------------------------//
+    // completePartialColumns //
+    //------------------------//
+    /**
+     * musicPDF: a column of barline peaks missing on some staves of the system, where those
+     * staves do show a barline at the same abscissa but refused it for the black right beside
+     * it (an arpeggio drawn against the barline): the peaks are taken there, when every
+     * missing staff has one, so the measure boundary is not lost (two measures read as one,
+     * the notes of the second dropped).
+     */
+    private void completePartialColumns ()
+    {
+        for (SystemInfo system : sheet.getSystems()) {
+            final List<BarColumn> columns = columnMap.get(system);
+
+            if (columns == null) {
+                continue;
+            }
+
+            final int iStart = getStartColumnIndex(columns);
+
+            for (int i = iStart + 1; i < columns.size(); i++) {
+                final BarColumn column = columns.get(i);
+
+                if (column.isFull()) {
+                    continue;
+                }
+
+                final StaffPeak[] peaks = column.getPeaks();
+                int sum = 0;
+                int count = 0;
+                boolean brace = false;
+
+                for (StaffPeak peak : peaks) {
+                    if (peak != null) {
+                        sum += (peak.getStart() + peak.getStop()) / 2;
+                        count++;
+                        brace |= peak.isBrace() || peak.isBracket();
+                    }
+                }
+
+                if ((count == 0) || brace) {
+                    continue;
+                }
+
+                final int xMid = sum / count;
+                final List<StaffPeak> rescued = new ArrayList<>();
+                boolean ok = true;
+
+                for (int k = 0; k < peaks.length; k++) {
+                    if (peaks[k] == null) {
+                        final Staff staff = system.getStaves().get(k);
+                        final StaffPeak peak = staff.isTablature() ? null
+                                : projectorOf(staff).rescuePeak(xMid, params.maxColumnDx);
+
+                        if (peak == null) {
+                            ok = false;
+                            break;
+                        }
+
+                        rescued.add(peak);
+                    }
+                }
+
+                if (!ok) {
+                    // Take back what was rescued for this column
+                    for (StaffPeak peak : rescued) {
+                        projectorOf(peak.getStaff()).removePeak(peak);
+                    }
+
+                    continue;
+                }
+
+                for (StaffPeak peak : rescued) {
+                    column.addPeak(peak);
+                }
+
+                logger.info("Column completed at x:{} in {}", xMid, system);
             }
         }
     }

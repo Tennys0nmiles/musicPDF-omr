@@ -69,3 +69,11 @@ This file lists every change this copy makes to Audiveris 5.11.0
   was written of it. And the two failures seen: a hairpin on a chord left out of the
   measure's time (no time offset) is skipped, and a key cancel (naturals alone, no fifths)
   is written as the key of no sharps or flats.
+
+- Barlines with an arpeggio against them (`BarsRetriever.completePartialColumns`,
+  `StaffProjector.rescuePeak`): a staff's barline peak is refused when there is black right
+  beside it (to tell stems with noteheads from barlines), and an arpeggio drawn against the
+  barline (MuseScore) is such black; the column, partial, was then deleted with the
+  barline of every other staff, two measures were read as one and the second one's notes
+  were dropped (Mahler, Kindertotenlieder 2). A partial column is now completed where every
+  staff it misses shows a peak at its abscissa that passes every other test.
