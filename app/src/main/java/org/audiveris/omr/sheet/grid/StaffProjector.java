@@ -1084,6 +1084,94 @@ public class StaffProjector
         return (blank != null) && (blank.start <= stop);
     }
 
+    //----------------//
+    // createCorePeak //
+    //----------------//
+    /**
+     * musicPDF: a barline peak taken as the run of columns black over (nearly) the whole
+     * staff height nearest to xMid, where the black touching it (an arpeggio drawn against
+     * the barline) hides the edges that createPeak looks for. The peak must still be thin
+     * enough and show no white gap.
+     *
+     * @param xMid abscissa of the barline on the other staves
+     * @param dx   abscissa margin
+     * @return the peak, or null
+     */
+    private StaffPeak createCorePeak (int xMid,
+                                      int dx)
+    {
+        final int totalHeight = staff.getSpecificInterline() * (staff.isOneLineStaff() ? 4
+                : staff.getLineCount() - 1);
+        final int full = (int) Math.ceil(0.85 * totalHeight);
+        int best = -1;
+
+        for (int x = Math.max(0, xMid - dx); x <= sheet.xClamp(xMid + dx); x++) {
+            if ((projection.getValue(x) >= full)
+                    && ((best == -1) || (Math.abs(x - xMid) < Math.abs(best - xMid)))) {
+                best = x;
+            }
+        }
+
+        if (best == -1) {
+            return null;
+        }
+
+        int start = best;
+        int stop = best;
+
+        while ((start > 0) && (projection.getValue(start - 1) >= full)) {
+            start--;
+        }
+
+        while ((stop < (sheet.getWidth() - 1)) && (projection.getValue(stop + 1) >= full)) {
+            stop++;
+        }
+
+        if ((stop - start + 1) > params.maxBarWidth) {
+            return null;
+        }
+
+        int value = 0;
+
+        for (int x = start; x <= stop; x++) {
+            value = Math.max(value, projection.getValue(x));
+        }
+
+        final int minValue = params.barThreshold;
+        final double valueRange = totalHeight - minValue;
+        final int xm = (start + stop) / 2;
+        final int yTop = staff.getFirstLine().yAt(xm);
+        final int yBottom = staff.getLastLine().yAt(xm);
+        final int w = ((stop - start + 1) <= 2) ? 1 : 0;
+        final GeoPath leftLine = new GeoPath(new Line2D.Double(start - w, yTop, start - w, yBottom));
+        final GeoPath rightLine = new GeoPath(new Line2D.Double(stop + w, yTop, stop + w, yBottom));
+        final CoreData data = AreaUtil.verticalCore(pixelFilter, leftLine, rightLine);
+
+        if (data.gap > params.gapThreshold) {
+            return null;
+        }
+
+        final double coreImpact = Math.min(1.0, (value - minValue) / valueRange);
+        final double gapImpact = 1 - ((double) data.gap / params.gapThreshold);
+        final GradeImpacts impacts = new AbstractStaffVerticalInter.Impacts(
+                coreImpact,
+                gapImpact,
+                0.75,
+                0.75,
+                0.5,
+                0.5);
+
+        if (impacts.getGrade() < Grades.minInterGrade) {
+            return null;
+        }
+
+        final StaffPeak peak = new StaffPeak(staff, yTop, yBottom, start, stop, impacts);
+        peak.computeDeskewedCenter(sheet.getSkew());
+        logger.debug("Staff#{} core {}", staff.getId(), peak);
+
+        return peak;
+    }
+
     //------------//
     // rescuePeak //
     //------------//
@@ -1131,13 +1219,18 @@ public class StaffProjector
             }
         }
 
-        final StaffPeak peak;
+        StaffPeak peak;
         relaxChunk = true;
 
         try {
             peak = createPeak(start, stop, false, derivativeThreshold, derivativeThreshold, 0);
         } finally {
             relaxChunk = false;
+        }
+
+        if (peak == null) {
+            // The arpeggio may touch the barline itself, its slope hiding the barline's edge
+            peak = createCorePeak(xMid, dx);
         }
 
         if (peak == null) {
