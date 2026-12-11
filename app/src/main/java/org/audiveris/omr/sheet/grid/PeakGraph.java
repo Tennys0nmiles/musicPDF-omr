@@ -574,6 +574,33 @@ public class PeakGraph
         return map;
     }
 
+    //------------//
+    // buildStick //
+    //------------//
+    /**
+     * musicPDF: build the core filament of a peak added after the graph was built
+     * (as buildBarSticks does for every peak found at first).
+     *
+     * @param peak the added peak
+     * @return true if a filament was built, false if the peak has none (and should go)
+     */
+    public boolean buildStick (StaffPeak peak)
+    {
+        final int maxWidth = Math.max(getMaxPeaksWidth(), peak.getWidth());
+        final Filament filament = filamentBuilder.buildFilament(
+                peak,
+                params.bracketLookupExtension,
+                getSectionsByWidth(maxWidth));
+
+        if (filament == null) {
+            return false;
+        }
+
+        peak.setFilament(filament);
+
+        return true;
+    }
+
     //---------------//
     // createSubPeak //
     //---------------//

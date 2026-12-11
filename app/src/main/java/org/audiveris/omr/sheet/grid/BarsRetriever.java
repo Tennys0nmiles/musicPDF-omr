@@ -2373,6 +2373,11 @@ public class BarsRetriever
                         }
 
                         rescued.add(peak);
+
+                        if (!peakGraph.buildStick(peak)) {
+                            ok = false;
+                            break;
+                        }
                     }
                 }
 
