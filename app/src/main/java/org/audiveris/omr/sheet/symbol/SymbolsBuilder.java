@@ -204,12 +204,13 @@ public class SymbolsBuilder
             return;
         }
 
-        final Evaluation[] evals = classifier.evaluate(
+        Evaluation[] evals = classifier.evaluate(
                 glyph,
                 system,
                 constants.maxEvaluationCount.getValue(),
                 Grades.symbolMinGrade,
                 EnumSet.of(Classifier.Condition.CHECKED));
+        evals = Detected.adjust(sheet, glyph, evals); // musicPDF: the app's detector, when given
 
         // Create one interpretation for each acceptable evaluation
         final SIGraph sig = system.getSig();
