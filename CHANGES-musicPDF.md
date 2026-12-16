@@ -90,3 +90,13 @@ This file lists every change this copy makes to Audiveris 5.11.0
   whose traced line reaches past the system's top or bottom staff (the arpeggio's ends) is
   no longer removed as a stem when it belongs to a full column of 3 staves or more, or of
   2 staves joined across the gap: removing it removed the barline of every staff.
+
+## 2026-12-16
+
+- Braces on photos (`BraceInter.getBounds`): a brace that cannot be matched to the staves
+  beside it (a photo's slant) keeps its own box; the null bounds it had stopped the whole
+  page (release mp8).
+- Slurs on a sheet left with no staff (`ArcRetriever.isStaffArc`): the nearest staff is
+  null when every staff of a sheet was dropped as unreadable; the arc is then simply no
+  staff line. The null stopped the export of the whole book, every page lost (a printed
+  and scanned song's fourth page).
