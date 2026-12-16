@@ -931,28 +931,74 @@ public class BarsRetriever
     {
         final List<Staff> sheetStaves = staffManager.getStaves();
 
+        // The "true" braced groups of each system, and their staff ranges in the system
+        final Map<SystemInfo, TreeSet<PartGroup>> trueGroups = new java.util.HashMap<>();
+        final Map<SystemInfo, List<int[]>> ranges = new java.util.HashMap<>();
+
         for (SystemInfo system : sheet.getSystems()) {
-            logger.debug("createParts {}", system);
-
-            final List<PartGroup> allGroups = system.getPartGroups(); // All groups in this system
-
-            // Look for "true" braced groups
-            TreeSet<PartGroup> bracedGroups = new TreeSet<>(PartGroup.byFirstId);
+            final TreeSet<PartGroup> bracedGroups = new TreeSet<>(PartGroup.byFirstId);
 
             if (!constants.forceSeparateParts.isSet()) {
-                for (PartGroup pg : allGroups) {
+                for (PartGroup pg : system.getPartGroups()) {
                     if (isTrueBraceGroup(pg)) {
                         bracedGroups.add(pg);
                     }
                 }
             }
 
-            // Assign all staves
-            int nextId = system.getFirstStaff().getId(); // ID of next staff to be assigned
+            trueGroups.put(system, bracedGroups);
 
-            for (PartGroup braced : bracedGroups) {
+            final int first = system.getFirstStaff().getId();
+            final List<int[]> list = new ArrayList<>();
+
+            for (PartGroup pg : bracedGroups) {
+                list.add(new int[]{pg.getFirstStaffId() - first, pg.getLastStaffId() - first});
+            }
+
+            ranges.put(system, list);
+        }
+
+        // musicPDF: a system with as many staves as most systems of the sheet, but fewer
+        // braces, lost one (a brace not found on a photo): it takes their braces, so that its
+        // staves join the same parts (else each became a part of its own, and the parts of
+        // the whole page went astray)
+        final Map<String, Integer> votes = new TreeMap<>();
+
+        for (SystemInfo system : sheet.getSystems()) {
+            votes.merge(layoutKey(system, ranges.get(system)), 1, Integer::sum);
+        }
+
+        for (SystemInfo system : sheet.getSystems()) {
+            final String mine = layoutKey(system, ranges.get(system));
+            final String prefix = system.getStaves().size() + ":";
+            String best = null;
+
+            for (Map.Entry<String, Integer> e : votes.entrySet()) {
+                if (e.getKey().startsWith(prefix) && (best == null || e.getValue() > votes.get(best))) {
+                    best = e.getKey();
+                }
+            }
+
+            if ((best != null) && !best.equals(mine) && (votes.get(best) >= 2)
+                    && (votes.get(best) > votes.get(mine))
+                    && (layoutRanges(best).size() > ranges.get(system).size())) {
+                logger.info("{} braces taken from the other systems: {}", system, best);
+                ranges.put(system, layoutRanges(best));
+            }
+        }
+
+        for (SystemInfo system : sheet.getSystems()) {
+            logger.debug("createParts {}", system);
+
+            final List<PartGroup> allGroups = system.getPartGroups(); // All groups in this system
+            final int first = system.getFirstStaff().getId();
+
+            // Assign all staves
+            int nextId = first; // ID of next staff to be assigned
+
+            for (int[] braced : ranges.get(system)) {
                 // Gap to fill?
-                for (int id = nextId; id < braced.getFirstStaffId(); id++) {
+                for (int id = nextId; id < first + braced[0]; id++) {
                     Staff staff = sheetStaves.get(id - 1);
                     createPart(system, staff, staff);
                 }
@@ -960,14 +1006,14 @@ public class BarsRetriever
                 // Brace itself
                 createPart(
                         system,
-                        sheetStaves.get(braced.getFirstStaffId() - 1),
-                        sheetStaves.get(braced.getLastStaffId() - 1));
-                nextId = braced.getLastStaffId() + 1;
+                        sheetStaves.get(first + braced[0] - 1),
+                        sheetStaves.get(first + braced[1] - 1));
+                nextId = first + braced[1] + 1;
             }
 
             // Final gap to fill?
             if (constants.forceSinglePart.isSet() && (system.getStaves().size() == 2)
-                    && bracedGroups.isEmpty()) {
+                    && ranges.get(system).isEmpty()) {
                 // Force this 2-staff system as a single part, despite the lack of brace symbol
                 createPart(system, system.getFirstStaff(), system.getLastStaff());
             } else {
@@ -979,13 +1025,42 @@ public class BarsRetriever
             }
 
             // The "true" braced groups are removed from system groups
-            allGroups.removeAll(bracedGroups);
+            allGroups.removeAll(trueGroups.get(system));
 
             // Print out purged system groups
             if (!allGroups.isEmpty()) {
                 dumpGroups(allGroups, system);
             }
         }
+    }
+
+    /** musicPDF: "staves:first-last,first-last" (braced ranges in the system). */
+    private static String layoutKey (SystemInfo system,
+                                     List<int[]> list)
+    {
+        final StringBuilder sb = new StringBuilder().append(system.getStaves().size()).append(':');
+
+        for (int[] r : list) {
+            sb.append(r[0]).append('-').append(r[1]).append(',');
+        }
+
+        return sb.toString();
+    }
+
+    /** musicPDF: the braced ranges of a layout key. */
+    private static List<int[]> layoutRanges (String key)
+    {
+        final List<int[]> list = new ArrayList<>();
+        final String body = key.substring(key.indexOf(':') + 1);
+
+        for (String r : body.split(",")) {
+            if (!r.isEmpty()) {
+                final String[] ab = r.split("-");
+                list.add(new int[]{Integer.parseInt(ab[0]), Integer.parseInt(ab[1])});
+            }
+        }
+
+        return list;
     }
 
     //----------------------//
