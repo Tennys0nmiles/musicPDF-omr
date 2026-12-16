@@ -101,3 +101,7 @@ This file lists every change this copy makes to Audiveris 5.11.0
   staff line. The null stopped the export of the whole book, every page lost (a printed
   and scanned song's fourth page). The same for a slur's end on such a sheet
   (`SlursBuilder.purgeStaffLines`), where the null lost the sheet's slurs.
+- A sheet whose processing fails (`Book.transcribe`) is flagged invalid, as a sheet with no
+  music is, and the book's other sheets are still exported. Any error on one sheet (a chain
+  of nulls on a sheet that lost all its staves: arcs, slur ends, segments, ties) made the
+  whole book's export refuse, every page lost.
