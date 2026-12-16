@@ -283,6 +283,12 @@ public class ArcRetriever
         Point p0 = points.get(0);
         Staff staff = sheet.getStaffManager().getClosestStaff(p0);
 
+        if (staff == null) {
+            // musicPDF: a sheet left with no staff (all dropped as unreadable): no staff line
+            // to be part of. The null stopped the whole book's export.
+            return false;
+        }
+
         if (staff.isTablature()) {
             // No slur within a tablature area
             return true;
