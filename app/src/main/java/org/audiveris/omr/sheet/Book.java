@@ -521,9 +521,11 @@ public class Book
 
         // Group provided sheets pages into scores
         for (SheetStub stub : stubs) {
-            // An invalid or not-selected or not-yet-processed stub triggers a score break
+            // musicPDF: an invalid, not-selected or not-yet-processed stub is passed over
+            // without a score break (upstream breaks there): the pages around a page left out
+            // (no music, or its processing failed) are still one piece, and musicPDF reads one.
             if (!validSelectedStubs.contains(stub) || stub.getPageRefs().isEmpty()) {
-                score = null;
+                continue;
             } else {
                 for (PageRef pageRef : stub.getPageRefs()) {
                     if ((score == null) || pageRef.isMovementStart()) {

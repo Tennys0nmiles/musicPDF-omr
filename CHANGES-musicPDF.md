@@ -105,3 +105,6 @@ This file lists every change this copy makes to Audiveris 5.11.0
   music is, and the book's other sheets are still exported. Any error on one sheet (a chain
   of nulls on a sheet that lost all its staves: arcs, slur ends, segments, ties) made the
   whole book's export refuse, every page lost.
+- A sheet left out (invalid: no music, or its processing failed) no longer breaks the book
+  into separate scores (`Book.createScores`); only a movement start does. musicPDF reads one
+  piece, and refused the split.
