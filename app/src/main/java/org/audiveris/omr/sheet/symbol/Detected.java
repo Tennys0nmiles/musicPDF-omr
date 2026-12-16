@@ -33,7 +33,9 @@ import java.util.Set;
  * Where a glyph is one of those symbols (they cover each other), the detector's reading comes
  * first, with its score as grade. Where the classifier names a kind of symbol the detector
  * knows and the detector saw no such symbol on that ink (the bottom of a tuplet's 3, the end of
- * a ledger line beside a head: read as a dot), that reading keeps only a third of its grade.
+ * a ledger line beside a head: read as a dot), that reading keeps only a third of its grade;
+ * so does a dot where the detector saw none (no augmentation dot, staccato, repeat dot or
+ * fermata on that ink).
  */
 public final class Detected
 {
@@ -56,6 +58,9 @@ public final class Detected
             Shape.EIGHTH_REST,
             Shape.ONE_16TH_REST,
             Shape.ONE_32ND_REST);
+
+    /** The detector's symbols that hold a dot: augmentation dot, staccato, repeat dot, fermata. */
+    private static final Set<Integer> DOTS = Set.of(0xE1E7, 0xE4A2, 0xE043, 0xE4C0);
 
     private static final double SURE = 0.5;
 
@@ -88,11 +93,13 @@ public final class Detected
         final double area = Math.max(1.0, (double) b.width * b.height);
         Evaluation mine = null;
         final Set<Shape> seen = EnumSet.noneOf(Shape.class);
+        boolean dot = false;
 
         for (double[] d : found) {
             final Shape shape = byCode.get((int) d[4]);
+            final boolean isDot = DOTS.contains((int) d[4]);
 
-            if (shape == null || d[5] < SURE) {
+            if ((shape == null && !isDot) || d[5] < SURE) {
                 continue;
             }
 
@@ -107,10 +114,14 @@ public final class Detected
             final double dArea = Math.max(1.0, (d[2] - d[0]) * (d[3] - d[1]));
 
             if (overlap >= 0.5 * area) {
-                seen.add(shape);
+                if (shape != null) {
+                    seen.add(shape);
+                }
+
+                dot |= isDot;
             }
 
-            if (overlap >= COVER * area && overlap >= COVER * dArea
+            if (shape != null && overlap >= COVER * area && overlap >= COVER * dArea
                     && (mine == null || d[5] > mine.grade)) {
                 mine = new Evaluation(shape, d[5]);
             }
@@ -127,7 +138,8 @@ public final class Detected
                 continue;
             }
 
-            if (KINDS.contains(e.shape) && !seen.contains(e.shape)) {
+            // (the classifier names a dot only as a dot: which kind is decided later)
+            if ((KINDS.contains(e.shape) && !seen.contains(e.shape)) || (e.shape == Shape.DOT_set && !dot)) {
                 out.add(new Evaluation(e.shape, e.grade * UNSEEN));
             } else {
                 out.add(e);
