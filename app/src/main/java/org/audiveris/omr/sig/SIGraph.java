@@ -1346,6 +1346,18 @@ public class SIGraph
             logger.info("VIP removeVertex {}", inter);
         }
 
+        // musicPDF: its edges one at a time, each only while still in the graph. A listener
+        // told of one edge's removal (a dot's relations) can take another of this inter's
+        // edges with it; the graph's own loop over a copy then failed on the edge already
+        // gone ("no such edge in graph: Exclusion"), and the whole sheet was lost.
+        if (containsVertex(inter)) {
+            for (Relation rel : new ArrayList<>(edgesOf(inter))) {
+                if (containsEdge(rel)) {
+                    removeEdge(rel);
+                }
+            }
+        }
+
         return super.removeVertex(inter);
     }
 

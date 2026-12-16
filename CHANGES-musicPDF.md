@@ -108,3 +108,8 @@ This file lists every change this copy makes to Audiveris 5.11.0
 - A sheet left out (invalid: no music, or its processing failed) no longer breaks the book
   into separate scores (`Book.createScores`); only a movement start does. musicPDF reads one
   piece, and refused the split.
+- Removing an inter (`SIGraph.removeVertex`) takes its edges one at a time, each only while
+  still in the graph. A listener told of one edge's removal (an augmentation dot's
+  relations) can remove another of the same inter's edges, and the graph's own loop over a
+  copy then failed on the edge already gone ("no such edge in graph: Exclusion" while
+  reducing exclusions): the sheet was lost (a curled phone photo, every bar).
