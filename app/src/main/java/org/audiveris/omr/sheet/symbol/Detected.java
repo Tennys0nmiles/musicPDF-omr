@@ -66,7 +66,17 @@ public final class Detected
 
     private static final double COVER = 0.6;
 
-    private static final double UNSEEN = 1.0 / 3;
+    /** What is left of the grade of a mark the detector did not see (MUSICPDF_UNSEEN; 0: dropped). */
+    private static final double UNSEEN = unseen();
+
+    private static double unseen ()
+    {
+        try {
+            return Double.parseDouble(System.getenv().getOrDefault("MUSICPDF_UNSEEN", "0.3333"));
+        } catch (NumberFormatException ex) {
+            return 1.0 / 3;
+        }
+    }
 
     private static final Map<Integer, List<double[]>> pages = new HashMap<>();
 
@@ -140,7 +150,9 @@ public final class Detected
 
             // (the classifier names a dot only as a dot: which kind is decided later)
             if ((KINDS.contains(e.shape) && !seen.contains(e.shape)) || (e.shape == Shape.DOT_set && !dot)) {
-                out.add(new Evaluation(e.shape, e.grade * UNSEEN));
+                if (UNSEEN > 0) {
+                    out.add(new Evaluation(e.shape, e.grade * UNSEEN));
+                }
             } else {
                 out.add(e);
             }
