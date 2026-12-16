@@ -862,6 +862,11 @@ public class SlursBuilder
             // Vertical distance from slur end to closest staff line
             Staff staff = sheet.getStaffManager().getClosestStaff(end);
 
+            if (staff == null) {
+                // musicPDF: a sheet left with no staff: no staff line to end on
+                continue;
+            }
+
             if (!staff.isTablature()) {
                 final LineInfo line = staff.getClosestStaffLine(end);
                 final double toLine = line.yAt(end.x) - end.y;
