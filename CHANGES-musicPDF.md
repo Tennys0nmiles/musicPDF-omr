@@ -99,4 +99,5 @@ This file lists every change this copy makes to Audiveris 5.11.0
 - Slurs on a sheet left with no staff (`ArcRetriever.isStaffArc`): the nearest staff is
   null when every staff of a sheet was dropped as unreadable; the arc is then simply no
   staff line. The null stopped the export of the whole book, every page lost (a printed
-  and scanned song's fourth page).
+  and scanned song's fourth page). The same for a slur's end on such a sheet
+  (`SlursBuilder.purgeStaffLines`), where the null lost the sheet's slurs.
