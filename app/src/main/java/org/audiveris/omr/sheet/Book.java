@@ -2625,6 +2625,31 @@ public class Book
     {
         boolean ok = reachBookStep(OmrStep.last(), false, theStubs, swap);
 
+        if (!ok) {
+            // musicPDF: a sheet whose processing failed is flagged invalid, as a sheet
+            // with no music is, and the other sheets are still exported: one page's error
+            // (a null staff on a sheet that lost all its staves) stopped the whole book.
+            final List<SheetStub> failed = new ArrayList<>();
+
+            for (SheetStub stub : theStubs) {
+                if (stub.isValid() && !stub.isDone(OmrStep.last())) {
+                    failed.add(stub);
+                }
+            }
+
+            if (!failed.isEmpty() && (failed.size() < theStubs.size())) {
+                for (SheetStub stub : failed) {
+                    logger.warn("Sheet {} failed, left out of the export", stub.getId());
+                    stub.invalidate();
+                }
+
+                theStubs = new ArrayList<>(theStubs);
+                theStubs.removeAll(failed);
+                theScores.clear();
+                ok = true;
+            }
+        }
+
         if (ok) {
             if (theScores.isEmpty()) {
                 createScores(theStubs, theScores);
