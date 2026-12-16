@@ -189,7 +189,10 @@ public class BraceInter
                     final int y2 = staff2.getLastLine().yAt(xRight);
                     bounds = new Rectangle(box.x, y1, box.width, y2 - y1 + 1);
                 } catch (Exception ex) {
-                    logger.warn("Error in getBounds for {}", this, ex);
+                    // musicPDF: a brace not seen beside its staves (a photo) keeps its own box;
+                    // null bounds stopped the whole page
+                    logger.info("Brace {} not related to its staves: its own box kept", this);
+                    bounds = new Rectangle(box);
                 }
             }
         }
